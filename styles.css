@@ -1,0 +1,80 @@
+/* Layout: form column left, landscape note right (stacks on phones). Note = full guilloche frame, centered title cartouche, amount panel, rosette seal beside the signature. Note colors are fixed in both themes. */
+:root{
+  --bg:#eeede8; --panel:#ffffff; --fg:#26241f; --muted:#6b675c; --line:#d8d3c4; --accent:#2e7d48;
+  --paper:#f2f8ef; --ink:#2a2620; --gold:#2e7d48; --gold-lt:#8cc79a;
+  --serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
+  --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#191814; --panel:#23211c; --fg:#ece7da; --muted:#a69f8e; --line:#3b372e; --accent:#7fcf95; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#191814; --panel:#23211c; --fg:#ece7da; --muted:#a69f8e; --line:#3b372e; --accent:#7fcf95; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px}
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:330px minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:960px){.wrap{grid-template-columns:1fr}}
+h1{font-size:18px;margin:0 0 4px}
+.sub{color:var(--muted);font-size:13px;margin:0;line-height:1.6}
+form{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:14px}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:10px}
+legend{font-size:11px;letter-spacing:.12em;color:var(--accent);font-weight:700;margin-bottom:6px}
+label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+input{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--fg);min-width:0}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--fg);line-height:1.5}
+button{font:inherit;font-size:13px;padding:7px 12px;border-radius:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;justify-self:start}
+button.primary{background:var(--accent);color:var(--panel);font-weight:700;font-size:14px;padding:10px 14px;justify-self:stretch}
+button:disabled{opacity:.45;cursor:not-allowed}
+.issues{margin:0;padding-left:18px;font-size:12.5px;color:#b45309;line-height:1.6}
+.done{font-size:13px;line-height:1.6;border-radius:8px;padding:10px 12px;background:#e8f4ea;color:#1d4d2c}
+.lockstamp{position:absolute;right:150px;top:16px;z-index:5;border:3px double #b3261e;color:#b3261e;font-family:var(--sans);font-weight:700;font-size:13px;line-height:1.35;padding:4px 10px;transform:rotate(-8deg);background:rgba(255,255,255,.8);text-align:center}
+#pad{width:100%;height:130px;border:1px dashed var(--line);border-radius:6px;background:#fff;touch-action:none;cursor:crosshair}
+.hint{font-size:12px;color:var(--muted)}
+.preview{min-width:0;overflow-x:auto;display:grid;gap:10px}
+
+/* ---- the note: stub + ticket, standard printed-booklet layout, original artwork ---- */
+.note{width:1140px;height:430px;margin:0 auto;position:relative;color:#1d2a22;font-family:var(--serif);
+  display:grid;grid-template-columns:236px 1fr;background:#fbfdf9;box-shadow:0 1px 2px rgba(0,0,0,.08),0 12px 32px rgba(0,0,0,.12);overflow:hidden}
+.stub{padding:22px 18px 16px 20px;border-right:2px dashed #9db8a5;display:flex;flex-direction:column;gap:6px;background:#fbfdf9}
+.stub h3{margin:0;font-size:24px;font-weight:600;letter-spacing:.12em;color:#245c3a}
+.stub .sn{font-size:13px;color:#245c3a}
+.stub .sn b{color:#c0392b;font-family:"Courier New",Courier,monospace;font-size:19px;letter-spacing:.06em;margin-left:4px}
+.stub table{border-collapse:collapse;width:100%;border:2px solid #245c3a;margin-top:6px;font-size:13px}
+.stub td{border:1px solid #245c3a;height:46px;padding:2px 6px;vertical-align:middle}
+.stub td:first-child{width:62px;letter-spacing:.3em;color:#245c3a;white-space:nowrap}
+.stub td:last-child{font-weight:600;font-size:12.5px;line-height:1.35}
+.stub .d{margin-top:auto;text-align:center;font-size:14px;letter-spacing:.2em;color:#245c3a}
+.ticket{position:relative}
+.ticket canvas.bgc{position:absolute;inset:0}
+.inner{position:absolute;inset:0;display:grid;grid-template-columns:150px 1fr 116px}
+.emb{position:relative;display:grid;place-items:center}
+.emb canvas{width:130px;height:384px}
+.main{min-width:0;overflow:hidden;padding:12px 14px 14px 4px;display:flex;flex-direction:column;font-size:15.5px;position:relative;letter-spacing:.06em}
+.serial{display:flex;justify-content:center;gap:90px;align-items:baseline;font-size:15px}
+.serial .no{color:#c0392b;font-size:24px;letter-spacing:.06em;font-family:"Courier New",Courier,monospace}
+.line{display:flex;align-items:baseline;gap:4px;white-space:nowrap;line-height:1.9}
+.f{display:inline-block;min-width:2.4em;padding:0 .3em;text-align:center;font-weight:600;line-height:1.3;color:#1d2a22}
+.u{border-bottom:1px solid #4f7a5c}
+.grow{flex:1}
+.ntbox{margin-left:auto;display:flex;align-items:baseline;gap:6px;border:1px solid #6f9c7b;background:rgba(251,253,249,.85);padding:2px 10px;min-width:230px;font-size:17px}
+.ntbox .f{text-align:left;font-variant-numeric:tabular-nums}
+.amtrow{display:flex;align-items:flex-end;gap:14px;margin-top:6px}
+.amtbox{width:400px;flex:none;height:96px;position:relative;background:rgba(251,253,249,.88);border:1px solid #6f9c7b}
+.amtbox .k{position:absolute;left:14px;bottom:8px;font-size:30px;letter-spacing:.04em}
+.amtbox .cn{position:absolute;left:128px;right:10px;bottom:14px;font-size:25px;font-weight:900;letter-spacing:.12em;border-bottom:1px solid #6f9c7b;padding-bottom:2px}
+.amtrow .ps{font-size:15px;white-space:nowrap;margin-bottom:2px}
+.cz{padding-left:8.5em;font-size:16px;letter-spacing:.4em;line-height:1.7}
+.payblk{background:rgba(251,253,249,.6);padding:2px 0}
+.party{display:grid;grid-template-columns:auto 200px auto minmax(0,1fr);column-gap:8px;align-items:end;padding-left:2.4em;font-size:13.5px;letter-spacing:.3em}
+.party .sig{position:relative;height:30px}
+.party .sig img{position:absolute;left:0;bottom:-6px;height:48px;max-width:100%;object-fit:contain}
+.party .v{font-weight:600;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.4em}
+.date{margin-top:auto;font-size:17px;letter-spacing:.3em;display:flex;align-items:baseline;gap:2px}
+.date .f{min-width:3.6em;letter-spacing:.04em}
+.side{border-left:1px solid #5d8b6a;display:grid;grid-template-rows:auto 1fr;background:#fbfdf9}
+.side .hd{text-align:center;font-size:19px;letter-spacing:.2em;padding:16px 0 10px}
+.side .cols{display:flex;flex-direction:row-reverse;justify-content:center;gap:6px;padding:6px 4px 12px}
+.side .col{writing-mode:vertical-rl;font-size:13px;line-height:1.5;letter-spacing:.08em}
+.side .col b{display:inline-block;padding:2px 0;font-weight:600;text-combine-upright:all;border-left:1px solid #4f7a5c}
+.audit{font-size:12px;color:var(--muted);line-height:1.7;max-width:880px;margin:0 auto;width:100%}
+.audit code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}

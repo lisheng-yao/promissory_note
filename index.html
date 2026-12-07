@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>電子本票模板</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <form id="f" autocomplete="off">
+    <div>
+      <h1>電子本票填寫</h1>
+      <p class="sub">右側即時產生票面，欄位內為範例資料。</p>
+    </div>
+    <fieldset>
+      <legend>票據內容</legend>
+      <label>受款人<input id="payee" value="和信融資股份有限公司"></label>
+      <div class="row">
+        <label>金額（新臺幣）<input id="amount" inputmode="numeric" value="300000"></label>
+        <label>利息（每百元日息，元）<input id="rate" inputmode="decimal" value="0.04"></label>
+      </div>
+      <div class="row">
+        <label>到期日<input id="due" type="date" value="2027-11-09"></label>
+        <label>發票日<input id="issue" type="date" value="2026-11-09"></label>
+      </div>
+      <label>付款地<input id="place" value="臺北市中正區"></label>
+      <label>逾期違約金（每百元日息，元）<input id="late" inputmode="decimal" value="0.03"></label>
+      <label>擔保之借款契約日期<input id="contract" type="date" value="2026-11-09"></label>
+    </fieldset>
+    <fieldset>
+      <legend>發票人</legend>
+      <label>姓名<input id="name" value="王小明"></label>
+      <label>身分證統一編號<input id="idno" value="A123456789" maxlength="10"></label>
+      <label>地址<input id="addr" value="臺北市大安區和平東路二段100號5樓"></label>
+      <div class="row">
+        <label>共同發票人（選填）<input id="co" value=""></label>
+        <label>共同發票人地址<input id="coaddr" value=""></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>發票人簽名</legend>
+      <canvas id="pad" aria-label="簽名區"></canvas>
+      <span class="hint">用手指或滑鼠在框內簽名</span>
+      <button type="button" id="clear">清除簽名</button>
+      <label class="check"><input type="checkbox" id="agree">本人已詳閱並同意本票及借款契約全部條款，確認係本人親自簽署。</label>
+      <ul class="issues" id="issues"></ul>
+      <button type="button" class="primary" id="lock">確認簽署並鎖定</button>
+      <div class="done" id="done" hidden></div>
+      <button type="button" id="void" hidden>作廢此張，重新填寫</button>
+    </fieldset>
+  </form>
+
+  <div class="preview">
+    <div class="note" id="note">
+      <div class="stub">
+        <h3>本票存根</h3>
+        <div class="sn">№<b id="s-no"></b></div>
+        <table>
+          <tr><td>原　因</td><td>借款</td></tr>
+          <tr><td>日　期</td><td id="s-date"></td></tr>
+          <tr><td>支付金額</td><td id="s-amt"></td></tr>
+          <tr><td>受款人</td><td id="s-payee"></td></tr>
+          <tr><td>付款地</td><td id="s-place"></td></tr>
+          <tr><td>備　註</td><td id="s-note"></td></tr>
+        </table>
+        <div class="d">民國　<span id="s-y"></span>年　<span id="s-m"></span>月　<span id="s-d"></span>日</div>
+      </div>
+
+      <div class="ticket">
+        <canvas class="bgc" id="bg" width="904" height="430" aria-hidden="true"></canvas>
+        <div class="inner">
+          <div class="emb"><canvas id="rosette" width="260" height="768" aria-hidden="true"></canvas></div>
+
+          <div class="main">
+            <div class="serial"><span>字第</span><span>號　<span class="no">№ <span id="o-no"></span></span></span></div>
+            <div class="line">憑票准於　<span class="f" id="o-dy"></span>年<span class="f" id="o-dm"></span>月<span class="f" id="o-dd"></span>日無條件擔任兌付</div>
+            <div class="line">或其指定人 <span class="f" id="o-payee" style="text-align:left"></span>
+              <span class="ntbox">NT＄：<span class="f" id="o-num"></span></span></div>
+            <div class="amtrow">
+              <div class="amtbox"><span class="k">新台幣</span><span class="cn"><span id="o-cn"></span>元整</span></div>
+              <span class="ps">（本本票免除作成拒絕證書）</span>
+            </div>
+            <div class="cz">此致</div>
+            <div class="payblk">
+              <div class="line">付款地：<span class="f" id="o-place" style="text-align:left"></span></div>
+              <div class="party">
+                <span>發票人</span><span class="sig"><img id="o-sig" alt="發票人簽名" hidden></span>
+                <span>地址：</span><span class="v" id="o-addr"></span>
+                <span>發票人</span><span class="v" id="o-co"></span>
+                <span>地址：</span><span class="v" id="o-coaddr"></span>
+              </div>
+            </div>
+            <div class="date">中華民國<span class="f" id="o-iy"></span>年<span class="f" id="o-im"></span>月<span class="f" id="o-id2"></span>日</div>
+          </div>
+
+          <div class="side">
+            <div class="hd">記載欄</div>
+            <div class="cols">
+              <div class="col">利息自出票日起按每百元日息<b id="o-rate"></b>計付</div>
+              <div class="col">逾期違約金另按每百元加日息<b id="o-late"></b>計付</div>
+              <div class="col">此票背書人免作拒絕事由通知義務</div>
+              <div class="col">本票係擔保民國<b id="o-cy"></b>年<b id="o-cm"></b>月<b id="o-cd"></b>日借款契約之債務</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="audit">發票人：<span id="o-name"></span>（身分證統一編號 <span id="o-id"></span>）<span id="o-name2" hidden></span>　電子簽署紀錄（存於後台，不印在票面）：簽署時間 <span id="o-ts"></span>　身分驗證：手機 OTP＋證件比對　文件雜湊 <code id="o-hash"></code></p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
