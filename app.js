@@ -1,4 +1,11 @@
 const $=id=>document.getElementById(id);
+const EMAIL_TO='leopeter800@gmail.com';
+let generatedPdfUrl='';
+function invalidatePdf(){
+  if(generatedPdfUrl){URL.revokeObjectURL(generatedPdfUrl);generatedPdfUrl='';}
+  if($('pdfDownloadLink')){$('pdfDownloadLink').removeAttribute('href');$('pdfDownloadLink').hidden=true;}
+  if($('emailDraft')){$('emailDraft').removeAttribute('href');$('emailDraft').hidden=true;}
+}
 
 /* ---- ticket background: tiled ring pattern ---- */
 (function(){
@@ -61,9 +68,6 @@ function toCN(n){
 }
 function roc(v){const d=new Date(v+'T00:00:00'); if(isNaN(d)) return ['','',''];
   return [d.getFullYear()-1911, d.getMonth()+1, d.getDate()];}
-function hash(str){let h=0x811c9dc5,out='';for(let k=0;k<4;k++){for(const c of str+k){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0}out+=h.toString(16).padStart(8,'0')}return out;}
-function maskId(s){return s.length>=10? s.slice(0,3)+'****'+s.slice(7):s}
-
 let LOCKED=false, SIGNED=false;
 function render(){
   const amt=parseInt(($('amount').value||'0').replace(/\D/g,''),10)||0;
@@ -75,8 +79,6 @@ function render(){
   $('o-payee').textContent=$('payee').value;
   $('o-rate').textContent=$('rate').value; $('o-late').textContent=$('late').value;
   $('o-place').textContent=$('place').value;
-  $('o-name').textContent=$('name').value; $('o-name2').textContent=$('name').value;
-  $('o-id').textContent=maskId($('idno').value.toUpperCase());
   $('o-addr').textContent=$('addr').value;
   $('o-co').textContent=$('co').value; $('o-coaddr').textContent=$('coaddr').value;
   $('s-date').textContent=iy?`民國${iy}年${im}月${id}日`:'';
@@ -85,15 +87,182 @@ function render(){
   $('s-place').textContent=$('place').value;
   $('s-note').textContent=cy?`擔保民國${cy}年${cm}月${cd}日借款契約`:'';
   $('s-y').textContent=iy; $('s-m').textContent=im; $('s-d').textContent=id;
-  if(!LOCKED){$('o-ts').textContent='（簽署鎖定後產生）';}
-  $('o-no').textContent=String(parseInt(hash([$('name').value,$('issue').value,amt].join('|')).slice(0,8),16)%1000000).padStart(6,'0');
-  $('s-no').textContent=$('o-no').textContent;
-  if(!LOCKED){$('o-hash').textContent='（簽署鎖定後產生）';}
+  $('o-no').textContent='';
+  $('s-no').textContent='';
   checkIssues();
 }
-document.querySelectorAll('#f input').forEach(i=>i.addEventListener('input',()=>{
+document.querySelectorAll('#f input:not([type="file"])').forEach(i=>i.addEventListener('input',()=>{
+  invalidatePdf();
   if(SIGNED && i.id!=='agree'){clearSig(); $('issues').dataset.note='內容已變更，原簽名已清除，請重新簽名。';}
-  render();}));
+  render();updateExportAvailability();}));
+
+/* ---- local identity-photo preview (never uploaded or persisted) ---- */
+const photoInput=$('proofPhoto'), photoPreview=$('photoPreview'), photoImage=$('photoImage'), photoStatus=$('photoStatus');
+let photoUrl='';
+function resetPhotoPreview(message='尚未選取照片。'){
+  if(photoUrl){URL.revokeObjectURL(photoUrl);photoUrl='';}
+  photoImage.removeAttribute('src'); photoPreview.hidden=true; photoStatus.textContent=message;
+}
+function clearPhoto(message='尚未選取照片。'){resetPhotoPreview(message);photoInput.value='';checkIssues();updateExportAvailability();}
+function updateExportAvailability(){
+  const hasPhoto=Boolean(photoInput.files&&photoInput.files[0]&&photoImage.naturalWidth);
+  const ready=hasPhoto&&SIGNED&&LOCKED;
+  $('sharePdf').disabled=!ready;$('downloadPdf').disabled=!ready;
+  if(!ready)invalidatePdf();
+  if(!photoInput.files||!photoInput.files[0])$('exportStatus').textContent='請先選取持證照片、完成簽名並鎖定本票。';
+  else if(!photoImage.naturalWidth)$('exportStatus').textContent='正在載入持證照片…';
+  else if(!SIGNED)$('exportStatus').textContent='照片已就緒，請完成簽名並確認條款。';
+  else if(!LOCKED)$('exportStatus').textContent='簽名完成，請按「確認簽署並鎖定」後即可產生 PDF。';
+  else if(!generatedPdfUrl)$('exportStatus').textContent='照片與簽署已鎖定，可以產生或分享 PDF。';
+}
+photoInput.addEventListener('change',()=>{
+  invalidatePdf();
+  const file=photoInput.files && photoInput.files[0];
+  resetPhotoPreview();
+  updateExportAvailability();
+  if(!file)return;
+  if(!file.type.startsWith('image/')){clearPhoto('檔案格式不支援，請選擇圖片。');return;}
+  if(file.size>10*1024*1024){clearPhoto('照片超過 10 MB，請選擇較小的圖片。');return;}
+  photoUrl=URL.createObjectURL(file);
+  photoImage.onload=()=>{
+    photoPreview.hidden=false;
+    photoStatus.textContent=`已選取：${file.name}（${(file.size/1024/1024).toFixed(2)} MB）。僅在此頁面預覽。`;
+    checkIssues();updateExportAvailability();
+  };
+  photoImage.onerror=()=>{clearPhoto('無法讀取這張圖片，請換一個檔案。');checkIssues();};
+  photoImage.src=photoUrl;
+});
+$('clearPhoto').addEventListener('click',()=>{invalidatePdf();clearPhoto();checkIssues();});
+
+/* ---- local two-page PDF export and system sharing ---- */
+const PDF_W=842, PDF_H=595;
+function getPdfFilename(){
+  const issueDate=$('issue').value.replace(/-/g,'')||'未填日期';
+  const issuer=$('name').value.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').replace(/[. ]+$/g,'')||'未命名';
+  return `${issueDate}-${issuer}-借款本票.pdf`;
+}
+const encoder=new TextEncoder();
+const pdfBytes=text=>encoder.encode(text);
+function waitForImage(img){
+  if(img.complete&&img.naturalWidth)return Promise.resolve();
+  return new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('圖片無法讀取。'));});
+}
+function copyComputedStyles(source,target){
+  const style=getComputedStyle(source);
+  for(const property of style){
+    let value=style.getPropertyValue(property);
+    if(property==='font-family')value='Arial, "Microsoft JhengHei", sans-serif';
+    if(/url\s*\(/i.test(value))value='none';
+    target.style.setProperty(property,value,style.getPropertyPriority(property));
+  }
+}
+function cloneWithComputedStyles(source){
+  if(source.nodeType===Node.TEXT_NODE)return document.createTextNode(source.nodeValue);
+  if(source.nodeType!==Node.ELEMENT_NODE)return source.cloneNode(true);
+  let clone;
+  if(source instanceof HTMLCanvasElement){
+    clone=document.createElement('img');
+    clone.src=source.toDataURL('image/png');
+    clone.width=source.width;clone.height=source.height;
+    if(source.className)clone.className=source.className;
+  }else{
+    clone=source.cloneNode(false);
+  }
+  if(source instanceof HTMLImageElement&&source.src&&!/^(data:|blob:)/i.test(source.src))clone.removeAttribute('src');
+  copyComputedStyles(source,clone);
+  for(const child of source.childNodes)clone.appendChild(cloneWithComputedStyles(child));
+  return clone;
+}
+async function elementToJpeg(element,scale=2){
+  for(const img of element.querySelectorAll('img'))if(img.src)await waitForImage(img);
+  const bounds=element.getBoundingClientRect(), width=Math.ceil(bounds.width), height=Math.ceil(bounds.height);
+  const clone=cloneWithComputedStyles(element);
+  clone.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
+  const markup=new XMLSerializer().serializeToString(clone);
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="${width}" height="${height}">${markup}</foreignObject></svg>`;
+  // A blob: SVG with foreignObject taints Canvas in some Chromium versions.
+  // A data: SVG keeps this local snapshot origin-clean across those versions.
+  const svgUrl=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  const img=new Image();img.src=svgUrl;await waitForImage(img);
+  const canvas=document.createElement('canvas');canvas.width=width*scale;canvas.height=height*scale;
+  const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(img,0,0,canvas.width,canvas.height);
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('本票票面轉檔失敗。')),'image/jpeg',.92)).catch(()=>{throw new Error('本票畫面仍無法匯出，請重新整理頁面後再試。');});
+  return {bytes:new Uint8Array(await blob.arrayBuffer()),width:canvas.width,height:canvas.height};
+}
+async function photoToJpeg(){
+  const file=photoInput.files&&photoInput.files[0];
+  if(!file||!photoImage.naturalWidth)throw new Error('請先選取一張有效的本人持證照片。');
+  await waitForImage(photoImage);
+  const maxEdge=2400, factor=Math.min(1,maxEdge/Math.max(photoImage.naturalWidth,photoImage.naturalHeight));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(photoImage.naturalWidth*factor));canvas.height=Math.max(1,Math.round(photoImage.naturalHeight*factor));
+  const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(photoImage,0,0,canvas.width,canvas.height);
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('持證照片轉檔失敗。')),'image/jpeg',.9));
+  return {bytes:new Uint8Array(await blob.arrayBuffer()),width:canvas.width,height:canvas.height};
+}
+function joinBytes(chunks){
+  const length=chunks.reduce((sum,chunk)=>sum+chunk.length,0), joined=new Uint8Array(length);let offset=0;
+  for(const chunk of chunks){joined.set(chunk,offset);offset+=chunk.length;}
+  return joined;
+}
+function fittedImage(image){
+  const scale=Math.min((PDF_W-40)/image.width,(PDF_H-40)/image.height),width=image.width*scale,height=image.height*scale;
+  return {width,height,x:(PDF_W-width)/2,y:(PDF_H-height)/2};
+}
+function imageObject(id,image){
+  const head=pdfBytes(`${id} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.bytes.length} >>\nstream\n`);
+  return joinBytes([head,image.bytes,pdfBytes('\nendstream\nendobj\n')]);
+}
+function contentObject(id,imageId,image){
+  const box=fittedImage(image),stream=pdfBytes(`q\n${box.width.toFixed(2)} 0 0 ${box.height.toFixed(2)} ${box.x.toFixed(2)} ${box.y.toFixed(2)} cm\n/Im0 Do\nQ\n`);
+  return joinBytes([pdfBytes(`${id} 0 obj\n<< /Length ${stream.length} >>\nstream\n`),stream,pdfBytes(`endstream\nendobj\n`)]);
+}
+function buildTwoPagePdf(photo,note){
+  const chunks=[new Uint8Array([37,80,68,70,45,49,46,52,10,37,226,227,207,211,10])],offsets=new Array(9).fill(0);let length=chunks[0].length;
+  const add=(id,bytes)=>{offsets[id]=length;chunks.push(bytes);length+=bytes.length;};
+  add(1,pdfBytes('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'));
+  add(2,pdfBytes('2 0 obj\n<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>\nendobj\n'));
+  add(3,pdfBytes('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 7 0 R >> >> /Contents 4 0 R >>\nendobj\n'));
+  add(4,contentObject(4,7,photo));
+  add(5,pdfBytes('5 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 8 0 R >> >> /Contents 6 0 R >>\nendobj\n'));
+  add(6,contentObject(6,8,note));
+  add(7,imageObject(7,photo));add(8,imageObject(8,note));
+  const xrefOffset=length,xref=`xref\n0 9\n0000000000 65535 f \n${offsets.slice(1).map(offset=>`${String(offset).padStart(10,'0')} 00000 n \n`).join('')}trailer\n<< /Size 9 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  chunks.push(pdfBytes(xref));return new Blob(chunks,{type:'application/pdf'});
+}
+function exposePdf(blob,filename){
+  invalidatePdf();generatedPdfUrl=URL.createObjectURL(blob);
+  $('pdfDownloadLink').href=generatedPdfUrl;$('pdfDownloadLink').download=filename;$('pdfDownloadLink').hidden=false;
+  const subject='本票文件 PDF',body=`請查收附件：本人持證照片與本票票面（兩頁 PDF）。\n\n寄出前請附上已下載的 ${filename}。`;
+  $('emailDraft').href=`mailto:${EMAIL_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;$('emailDraft').hidden=false;
+}
+async function makePdf(){
+  const photo=await photoToJpeg(),note=await elementToJpeg($('note'));
+  const blob=buildTwoPagePdf(photo,note),filename=getPdfFilename();exposePdf(blob,filename);return new File([blob],filename,{type:'application/pdf'});
+}
+function downloadCurrentPdf(){const link=$('pdfDownloadLink');link.download=getPdfFilename();link.click();}
+async function withExportButton(button,action){
+  const buttons=[$('sharePdf'),$('downloadPdf')];buttons.forEach(item=>item.disabled=true);
+  try{await action();}catch(error){$('exportStatus').textContent=error&&error.message?error.message:'PDF 產生失敗，請重試。';}
+  finally{updateExportAvailability();}
+}
+$('sharePdf').addEventListener('click',()=>withExportButton($('sharePdf'),async()=>{
+  $('exportStatus').textContent='正在本機產生兩頁 PDF…';
+  const file=await makePdf();
+  const shareable=typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]});
+  if(!shareable){downloadCurrentPdf();$('exportStatus').textContent='PDF 已產生；若未自動下載，請點下方下載連結。接著開啟郵件草稿、手動附加 PDF，並確認收件人。';return;}
+  try{
+    await navigator.share({files:[file],title:'本票文件 PDF',text:`請將附件寄至 ${EMAIL_TO}；請在郵件 App 確認收件人後再寄出。`});
+    $('exportStatus').textContent='已交給系統分享面板；請在郵件 App 確認收件人並按下寄出。';
+  }catch(error){
+    if(error&&error.name==='AbortError'){$('exportStatus').textContent='分享已取消；PDF 已產生，可下載或開啟寄信草稿。';return;}
+    throw new Error('無法開啟系統分享面板。PDF 已產生，可下載或開啟寄信草稿。');
+  }
+}));
+$('downloadPdf').addEventListener('click',()=>withExportButton($('downloadPdf'),async()=>{
+  $('exportStatus').textContent='正在本機產生兩頁 PDF…';
+  await makePdf();downloadCurrentPdf();$('exportStatus').textContent='PDF 已產生；若未自動下載，請點下方下載連結。需要寄送時，開啟郵件草稿、附加 PDF，並確認收件人後寄出。';
+}));
 
 /* ---- signature pad ---- */
 const pad=$('pad'), ctx=pad.getContext('2d'); let drawing=false, last=null, dirty=false;
@@ -101,11 +270,11 @@ function size(){const r=pad.getBoundingClientRect(), dpr=window.devicePixelRatio
   pad.width=Math.max(1,r.width*dpr); pad.height=Math.max(1,r.height*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.lineWidth=2.4; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle='#1b2430';}
 function pt(e){const r=pad.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
-function commit(){ if(dirty){$('o-sig').src=pad.toDataURL('image/png');$('o-sig').hidden=false;SIGNED=true;delete $('issues').dataset.note;render();} }
+function commit(){ if(dirty){invalidatePdf();$('o-sig').src=pad.toDataURL('image/png');$('o-sig').hidden=false;SIGNED=true;delete $('issues').dataset.note;render();updateExportAvailability();} }
 pad.addEventListener('pointerdown',e=>{if(LOCKED)return;drawing=true;last=pt(e);pad.setPointerCapture(e.pointerId)});
 pad.addEventListener('pointermove',e=>{if(!drawing)return;const p=pt(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;dirty=true});
 pad.addEventListener('pointerup',()=>{drawing=false;commit()});
-function clearSig(){ctx.clearRect(0,0,pad.width,pad.height);dirty=false;SIGNED=false;$('o-sig').hidden=true;$('o-sig').removeAttribute('src');}
+function clearSig(){invalidatePdf();ctx.clearRect(0,0,pad.width,pad.height);dirty=false;SIGNED=false;$('o-sig').hidden=true;$('o-sig').removeAttribute('src');updateExportAvailability();}
 $('clear').addEventListener('click',()=>{if(LOCKED)return;clearSig();render();});
 
 /* ---- pre-signing checks ---- */
@@ -116,6 +285,7 @@ function checkIssues(){
   const miss=Object.entries(REQ).filter(([k])=>!$(k).value.trim()).map(([,n])=>n);
   if(miss.length)out.push('尚未填寫：'+miss.join('、'));
   const id=$('idno').value.trim().toUpperCase(); if(id&&!/^[A-Z][12]\d{8}$/.test(id))out.push('身分證統一編號格式不正確。');
+  if(!photoInput.files||!photoInput.files[0]||!photoImage.naturalWidth)out.push('尚未上傳有效的本人持證照片。');
   const di=new Date($('issue').value), dd=new Date($('due').value); if(!isNaN(di)&&!isNaN(dd)&&dd<di)out.push('到期日早於發票日。');
   const r=parseFloat($('rate').value); if(r>0.0438)out.push('利息每百元日息超過0.0438元（約年息16%）。');
   if(!SIGNED)out.push('發票人尚未簽名。');
@@ -126,29 +296,27 @@ function checkIssues(){
 }
 
 /* ---- lock ---- */
-async function sha256(t){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return hash(t)+hash(t+'#')}}
-$('lock').addEventListener('click',async()=>{
+$('lock').addEventListener('click',()=>{
   checkIssues(); if($('lock').disabled)return;
-  const fields={};document.querySelectorAll('#f input').forEach(i=>fields[i.id]=i.type==='checkbox'?i.checked:i.value);
+  invalidatePdf();
   const now=new Date(); const ts=now.toLocaleString('zh-TW',{hour12:false,timeZone:'Asia/Taipei'});
-  const digest=await sha256(JSON.stringify({fields,signature:$('o-sig').src,no:$('o-no').textContent,signedAt:now.toISOString()}));
   LOCKED=true;
-  document.querySelectorAll('#f input, #clear').forEach(i=>i.disabled=true);
+  document.querySelectorAll('#f input, #clear, #clearPhoto').forEach(i=>i.disabled=true);
   pad.style.pointerEvents='none'; pad.style.opacity='.5';
-  $('o-ts').textContent=ts+'（UTC+8）'; $('o-hash').textContent='SHA-256 '+digest;
   $('note').insertAdjacentHTML('beforeend','<div class="lockstamp" id="stamp">已簽署・內容鎖定<br>'+ts+'</div>');
   $('issues').innerHTML=''; $('lock').hidden=true; $('void').hidden=false;
-  $('done').hidden=false; $('done').textContent='本票已簽署並鎖定（號碼 '+$('o-no').textContent+'）。票面內容與簽名均不能再修改；如需更正，請作廢此張重新填寫。';
+  $('done').hidden=false; $('done').textContent='本票已簽署並鎖定。票面內容與簽名均不能再修改；如需更正，請作廢此張重新填寫。';
+  updateExportAvailability();
 });
 $('void').addEventListener('click',()=>{
   LOCKED=false; $('stamp')?.remove();
-  document.querySelectorAll('#f input, #clear').forEach(i=>i.disabled=false);
+  document.querySelectorAll('#f input, #clear, #clearPhoto').forEach(i=>i.disabled=false);
   pad.style.pointerEvents=''; pad.style.opacity='';
-  clearSig(); $('agree').checked=false; $('lock').hidden=false; $('void').hidden=true; $('done').hidden=true; render();
+  clearSig(); clearPhoto(); $('agree').checked=false; $('lock').hidden=false; $('void').hidden=true; $('done').hidden=true; render();updateExportAvailability();
 });
 $('f').addEventListener('submit',e=>e.preventDefault());
 
 function sample(){const pts=[[40,90],[70,40],[92,95],[118,45],[142,92],[165,58],[190,88],[225,50],[255,86],[290,68]];
   ctx.beginPath();ctx.moveTo(...pts[0]);for(let i=1;i<pts.length;i++){const [x,y]=pts[i],[px,py]=pts[i-1];ctx.quadraticCurveTo(px+10,py-20,x,y)}ctx.stroke();
   dirty=true;commit();}
-size(); render();
+size(); render();updateExportAvailability();

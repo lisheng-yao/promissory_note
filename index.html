@@ -35,6 +35,18 @@
       <label>姓名<input id="name" value="王小明"></label>
       <label>身分證統一編號<input id="idno" value="A123456789" maxlength="10"></label>
       <label>地址<input id="addr" value="臺北市大安區和平東路二段100號5樓"></label>
+      <div class="photo-upload">
+        <label for="proofPhoto">本人持身分證照片</label>
+        <input id="proofPhoto" type="file" accept="image/*" aria-describedby="photoHelp photoStatus">
+        <span class="hint" id="photoHelp">請選取一張本人手持身分證的照片（最多 10 MB）。照片只在此頁面預覽，不會上傳或保存。</span>
+        <div class="photo-preview" id="photoPreview" hidden>
+          <img id="photoImage" alt="本人持身分證照片預覽">
+          <div class="photo-preview-actions">
+            <button type="button" id="clearPhoto">移除照片</button>
+          </div>
+        </div>
+        <span class="hint" id="photoStatus" aria-live="polite">尚未選取照片。</span>
+      </div>
       <div class="row">
         <label>共同發票人（選填）<input id="co" value=""></label>
         <label>共同發票人地址<input id="coaddr" value=""></label>
@@ -50,6 +62,17 @@
       <button type="button" class="primary" id="lock">確認簽署並鎖定</button>
       <div class="done" id="done" hidden></div>
       <button type="button" id="void" hidden>作廢此張，重新填寫</button>
+    </fieldset>
+    <fieldset class="export-panel">
+      <legend>產生與分享文件</legend>
+      <p class="hint">完成持證照片上傳、簽名並鎖定後，才能產生兩頁 PDF。檔案只在瀏覽器本機產生。本頁不會上傳或保存簽署資料，也不提供手機 OTP 或證件比對；簽署後請自行下載並妥善保存 PDF。分享面板需自行選郵件 App 並輸入收件人；下方郵件草稿會預填收件人，但仍需手動附加 PDF。</p>
+      <div class="row export-actions">
+        <button type="button" class="primary" id="sharePdf" disabled>產生並分享 PDF</button>
+        <button type="button" id="downloadPdf" disabled>下載 PDF</button>
+      </div>
+      <p class="hint" id="exportStatus" role="status" aria-live="polite">請先選取持證照片、完成簽名並鎖定本票。</p>
+      <a id="pdfDownloadLink" hidden download="借款本票.pdf">下載本票與持證照片 PDF</a>
+      <a id="emailDraft" hidden>開啟寄信草稿（請手動附加 PDF）</a>
     </fieldset>
   </form>
 
@@ -109,7 +132,6 @@
       </div>
     </div>
 
-    <p class="audit">發票人：<span id="o-name"></span>（身分證統一編號 <span id="o-id"></span>）<span id="o-name2" hidden></span>　電子簽署紀錄（存於後台，不印在票面）：簽署時間 <span id="o-ts"></span>　身分驗證：手機 OTP＋證件比對　文件雜湊 <code id="o-hash"></code></p>
   </div>
 </div>
 

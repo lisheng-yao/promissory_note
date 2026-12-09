@@ -30,6 +30,17 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .lockstamp{position:absolute;right:150px;top:16px;z-index:5;border:3px double #b3261e;color:#b3261e;font-family:var(--sans);font-weight:700;font-size:13px;line-height:1.35;padding:4px 10px;transform:rotate(-8deg);background:rgba(255,255,255,.8);text-align:center}
 #pad{width:100%;height:130px;border:1px dashed var(--line);border-radius:6px;background:#fff;touch-action:none;cursor:crosshair}
 .hint{font-size:12px;color:var(--muted)}
+.photo-upload{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+.photo-upload>label{font-size:13px;color:var(--muted)}
+.photo-upload input[type="file"]{width:100%;font-size:12px}
+.photo-preview{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.photo-preview[hidden],#pdfDownloadLink[hidden],#emailDraft[hidden]{display:none}
+.photo-preview img{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:4px;background:#fff}
+.photo-preview-actions{display:flex;align-items:center;justify-content:flex-end}
+.export-panel p{margin:0;line-height:1.6}
+.export-actions{grid-template-columns:1fr}
+.export-actions button{width:100%;justify-self:stretch}
+#emailDraft{color:var(--accent);font-size:13px;font-weight:700;text-underline-offset:3px}
 .preview{min-width:0;overflow-x:auto;display:grid;gap:10px}
 
 /* ---- the note: stub + ticket, standard printed-booklet layout, original artwork ---- */
@@ -50,7 +61,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .emb{position:relative;display:grid;place-items:center}
 .emb canvas{width:130px;height:384px}
 .main{min-width:0;overflow:hidden;padding:12px 14px 14px 4px;display:flex;flex-direction:column;font-size:15.5px;position:relative;letter-spacing:.06em}
-.serial{display:flex;justify-content:center;gap:90px;align-items:baseline;font-size:15px}
+.serial{display:flex;flex:none;min-height:30px;line-height:1.2;margin-bottom:4px;justify-content:center;gap:90px;align-items:center;font-size:15px}
+.serial>span,.serial .no{white-space:nowrap}
 .serial .no{color:#c0392b;font-size:24px;letter-spacing:.06em;font-family:"Courier New",Courier,monospace}
 .line{display:flex;align-items:baseline;gap:4px;white-space:nowrap;line-height:1.9}
 .f{display:inline-block;min-width:2.4em;padding:0 .3em;text-align:center;font-weight:600;line-height:1.3;color:#1d2a22}
@@ -76,5 +88,3 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .side .cols{display:flex;flex-direction:row-reverse;justify-content:center;gap:6px;padding:6px 4px 12px}
 .side .col{writing-mode:vertical-rl;font-size:13px;line-height:1.5;letter-spacing:.08em}
 .side .col b{display:inline-block;padding:2px 0;font-weight:600;text-combine-upright:all;border-left:1px solid #4f7a5c}
-.audit{font-size:12px;color:var(--muted);line-height:1.7;max-width:880px;margin:0 auto;width:100%}
-.audit code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}
