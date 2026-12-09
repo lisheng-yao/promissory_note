@@ -266,15 +266,64 @@ $('downloadPdf').addEventListener('click',()=>withExportButton($('downloadPdf'),
 
 /* ---- signature pad ---- */
 const pad=$('pad'), ctx=pad.getContext('2d'); let drawing=false, last=null, dirty=false;
-function size(){const r=pad.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+const signatureDialog=$('signatureDialog');
+let signatureScrollY=0;
+let signatureSnapshot=null;
+function size(){
+  const previous=document.createElement('canvas');
+  if(pad.width>1&&pad.height>1){previous.width=pad.width;previous.height=pad.height;previous.getContext('2d').drawImage(pad,0,0);}
+  const r=pad.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
   pad.width=Math.max(1,r.width*dpr); pad.height=Math.max(1,r.height*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.lineWidth=2.4; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle='#1b2430';}
+  if(previous.width&&previous.height)ctx.drawImage(previous,0,0,previous.width,previous.height,0,0,r.width,r.height);
+  ctx.lineWidth=4.6; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle='#1b2430';}
+function openSignature(){
+  if(LOCKED||signatureDialog.open)return;
+  const canvas=document.createElement('canvas');canvas.width=pad.width;canvas.height=pad.height;
+  if(canvas.width&&canvas.height)canvas.getContext('2d').drawImage(pad,0,0);
+  signatureSnapshot={canvas,signed:SIGNED,image:$('o-sig').src};
+  signatureScrollY=window.scrollY;
+  document.body.style.setProperty('--signature-scroll-top',`-${signatureScrollY}px`);
+  document.body.classList.add('signature-mode');
+  signatureDialog.showModal();
+  requestAnimationFrame(size);
+}
+function closeSignature(){if(signatureDialog.open)signatureDialog.close();}
+function cancelSignature(){
+  if(signatureSnapshot){
+    ctx.clearRect(0,0,pad.width,pad.height);
+    if(signatureSnapshot.signed&&signatureSnapshot.canvas.width&&signatureSnapshot.canvas.height)
+      ctx.drawImage(signatureSnapshot.canvas,0,0,signatureSnapshot.canvas.width,signatureSnapshot.canvas.height,0,0,pad.width,pad.height);
+    SIGNED=signatureSnapshot.signed;dirty=false;
+    $('o-sig').hidden=!SIGNED;
+    if(SIGNED)$('o-sig').src=signatureSnapshot.image;else $('o-sig').removeAttribute('src');
+    $('signatureStatus').textContent=SIGNED?'已完成簽名。':'尚未簽名。';
+    render();updateExportAvailability();
+    signatureSnapshot=null;
+  }
+  closeSignature();
+}
+$('openSignature').addEventListener('click',openSignature);
+signatureDialog.addEventListener('close',()=>{
+  signatureSnapshot=null;
+  document.body.classList.remove('signature-mode');
+  document.body.style.removeProperty('--signature-scroll-top');
+  window.scrollTo(0,signatureScrollY);
+});
+signatureDialog.addEventListener('cancel',cancelSignature);
+$('cancelSignature').addEventListener('click',cancelSignature);
+$('finishSignature').addEventListener('click',()=>{
+  if(dirty)commit();
+  if(!SIGNED){$('signatureStatus').textContent='請先在簽名框內簽名。';return;}
+  signatureSnapshot=null;
+  closeSignature();
+});
 function pt(e){const r=pad.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
-function commit(){ if(dirty){invalidatePdf();$('o-sig').src=pad.toDataURL('image/png');$('o-sig').hidden=false;SIGNED=true;delete $('issues').dataset.note;render();updateExportAvailability();} }
-pad.addEventListener('pointerdown',e=>{if(LOCKED)return;drawing=true;last=pt(e);pad.setPointerCapture(e.pointerId)});
-pad.addEventListener('pointermove',e=>{if(!drawing)return;const p=pt(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;dirty=true});
+function commit(){ if(dirty){invalidatePdf();$('o-sig').src=pad.toDataURL('image/png');$('o-sig').hidden=false;SIGNED=true;dirty=false;$('signatureStatus').textContent='已完成簽名。';delete $('issues').dataset.note;render();updateExportAvailability();} }
+pad.addEventListener('pointerdown',e=>{if(LOCKED)return;if(e.pointerType==='touch')e.preventDefault();drawing=true;last=pt(e);pad.setPointerCapture(e.pointerId)});
+pad.addEventListener('pointermove',e=>{if(!drawing)return;if(e.pointerType==='touch')e.preventDefault();const p=pt(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;dirty=true});
 pad.addEventListener('pointerup',()=>{drawing=false;commit()});
-function clearSig(){invalidatePdf();ctx.clearRect(0,0,pad.width,pad.height);dirty=false;SIGNED=false;$('o-sig').hidden=true;$('o-sig').removeAttribute('src');updateExportAvailability();}
+pad.addEventListener('pointercancel',()=>{drawing=false;commit()});
+function clearSig(){invalidatePdf();ctx.clearRect(0,0,pad.width,pad.height);dirty=false;SIGNED=false;$('signatureStatus').textContent='尚未簽名。';$('o-sig').hidden=true;$('o-sig').removeAttribute('src');updateExportAvailability();}
 $('clear').addEventListener('click',()=>{if(LOCKED)return;clearSig();render();});
 
 /* ---- pre-signing checks ---- */
@@ -301,7 +350,7 @@ $('lock').addEventListener('click',()=>{
   invalidatePdf();
   const now=new Date(); const ts=now.toLocaleString('zh-TW',{hour12:false,timeZone:'Asia/Taipei'});
   LOCKED=true;
-  document.querySelectorAll('#f input, #clear, #clearPhoto').forEach(i=>i.disabled=true);
+  document.querySelectorAll('#f input, #clear, #clearPhoto, #openSignature').forEach(i=>i.disabled=true);
   pad.style.pointerEvents='none'; pad.style.opacity='.5';
   $('note').insertAdjacentHTML('beforeend','<div class="lockstamp" id="stamp">已簽署・內容鎖定<br>'+ts+'</div>');
   $('issues').innerHTML=''; $('lock').hidden=true; $('void').hidden=false;
@@ -310,7 +359,7 @@ $('lock').addEventListener('click',()=>{
 });
 $('void').addEventListener('click',()=>{
   LOCKED=false; $('stamp')?.remove();
-  document.querySelectorAll('#f input, #clear, #clearPhoto').forEach(i=>i.disabled=false);
+  document.querySelectorAll('#f input, #clear, #clearPhoto, #openSignature').forEach(i=>i.disabled=false);
   pad.style.pointerEvents=''; pad.style.opacity='';
   clearSig(); clearPhoto(); $('agree').checked=false; $('lock').hidden=false; $('void').hidden=true; $('done').hidden=true; render();updateExportAvailability();
 });

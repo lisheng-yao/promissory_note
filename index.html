@@ -54,9 +54,22 @@
     </fieldset>
     <fieldset>
       <legend>發票人簽名</legend>
-      <canvas id="pad" aria-label="簽名區"></canvas>
-      <span class="hint">用手指或滑鼠在框內簽名</span>
-      <button type="button" id="clear">清除簽名</button>
+      <button type="button" class="primary" id="openSignature">開始簽名</button>
+      <span class="hint" id="signatureStatus" role="status" aria-live="polite">尚未簽名。</span>
+      <dialog id="signatureDialog" class="signature-dialog" aria-labelledby="signatureTitle">
+        <div class="signature-head">
+          <h2 id="signatureTitle">請在下方簽名</h2>
+          <p class="hint">簽名時頁面會暫停捲動；完成後按「完成簽名」。</p>
+        </div>
+        <canvas id="pad" aria-label="簽名區"></canvas>
+        <div class="signature-actions">
+          <button type="button" id="clear">清除重簽</button>
+          <div class="signature-actions-end">
+            <button type="button" id="cancelSignature">取消</button>
+            <button type="button" class="primary" id="finishSignature">完成簽名</button>
+          </div>
+        </div>
+      </dialog>
       <label class="check"><input type="checkbox" id="agree">本人已詳閱並同意本票及借款契約全部條款，確認係本人親自簽署。</label>
       <ul class="issues" id="issues"></ul>
       <button type="button" class="primary" id="lock">確認簽署並鎖定</button>
