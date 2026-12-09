@@ -325,7 +325,7 @@ function clearSig(){invalidatePdf();ctx.clearRect(0,0,pad.width,pad.height);dirt
 $('clear').addEventListener('click',()=>{if(LOCKED)return;clearSig();render();});
 
 /* ---- pre-signing checks ---- */
-const REQ={amount:'金額',issue:'發票日',place:'付款地',contract:'借款契約日期',name:'發票人姓名',idno:'身分證統一編號',addr:'發票人地址'};
+const REQ={amount:'金額',issue:'發票日',contract:'借款契約日期',name:'發票人姓名',idno:'身分證統一編號',addr:'發票人地址'};
 function checkIssues(){
   if(LOCKED)return;
   const out=[];
