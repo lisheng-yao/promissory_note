@@ -54,6 +54,8 @@ body.signature-mode{position:fixed;top:var(--signature-scroll-top);left:0;right:
 .export-actions{grid-template-columns:1fr}
 .export-actions button{width:100%;justify-self:stretch}
 .preview{min-width:0;overflow-x:auto;display:grid;gap:10px}
+.pdf-capture{width:1140px;margin:0 auto}
+.pdf-statement[hidden]{display:none}
 
 /* ---- the note: stub + ticket, standard printed-booklet layout, original artwork ---- */
 .note{width:1140px;height:430px;margin:0 auto;position:relative;color:#1d2a22;font-family:var(--serif);

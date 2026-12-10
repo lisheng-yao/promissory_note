@@ -148,56 +148,61 @@ function waitForImage(img){
   if(img.complete&&img.naturalWidth)return Promise.resolve();
   return new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('圖片無法讀取。'));});
 }
-function copyComputedStyles(source,target){
-  const style=getComputedStyle(source);
-  const isDateText=Boolean(source.closest?.('.date, .d'));
-  for(const property of style){
-    let value=style.getPropertyValue(property);
-    if(property==='font-family')value=isDateText?'"PMingLiU", "MingLiU", "Noto Serif TC", serif':'Arial, "Microsoft JhengHei", sans-serif';
-    if(/url\s*\(/i.test(value))value='none';
-    target.style.setProperty(property,value,style.getPropertyPriority(property));
+function configurePdfCaptureLayout(clone){
+  const note=clone.getElementById('note');if(!note)return;
+  const page=clone.getElementById('pdfCapture'),statement=clone.getElementById('loanStatement');
+  page.style.width='1140px';page.style.height='806px';page.style.display='block';page.style.overflow='visible';page.style.background='#fff';
+  statement.hidden=false;statement.style.display='block';statement.style.boxSizing='border-box';statement.style.height='360px';statement.style.marginTop='16px';statement.style.padding='20px 28px';statement.style.borderTop='1px solid #6f9c7b';statement.style.color='#1d2a22';statement.style.fontFamily='"Noto Sans TC", "Microsoft JhengHei", sans-serif';statement.style.fontSize='15px';statement.style.lineHeight='1.5';statement.style.letterSpacing='.02em';
+  note.style.margin='0';
+  const stub=note.querySelector('.stub'),ticket=note.querySelector('.ticket');
+  note.style.display='flex';note.style.gridTemplateColumns='none';
+  stub.style.flex='0 0 236px';stub.style.width='236px';
+  ticket.style.flex='1 1 auto';ticket.style.width='904px';
+  const inner=ticket.querySelector('.inner'),[emb,main,side]=inner.children;
+  inner.style.display='flex';inner.style.gridTemplateColumns='none';
+  emb.style.display='flex';emb.style.flex='0 0 150px';emb.style.width='150px';emb.style.alignItems='center';emb.style.justifyContent='center';
+  main.style.flex='1 1 auto';main.style.minWidth='0';
+  side.style.display='flex';side.style.flex='0 0 116px';side.style.width='116px';side.style.flexDirection='column';side.style.overflow='hidden';
+  side.querySelector('.hd').style.flex='none';
+  const sideCols=side.querySelector('.cols');sideCols.style.flex='1';sideCols.style.minHeight='0';sideCols.style.display='block';sideCols.style.position='relative';
+  const columnsWidth=sideCols.getBoundingClientRect().width,columnsHeight=sideCols.getBoundingClientRect().height;
+  const columnsCanvas=clone.createElement('canvas'),renderScale=2;
+  columnsCanvas.width=Math.ceil(columnsWidth*renderScale);columnsCanvas.height=Math.ceil(columnsHeight*renderScale);
+  columnsCanvas.style.cssText=`position:absolute;inset:0;display:block;width:${columnsWidth}px;height:${columnsHeight}px`;
+  const columnsContext=columnsCanvas.getContext('2d');columnsContext.scale(renderScale,renderScale);columnsContext.fillStyle='#1d2a22';columnsContext.textAlign='center';columnsContext.textBaseline='middle';
+  const centerX=columnsWidth/2,dateX=centerX-12,descriptionX=centerX+12,lineHeight=15;
+  const descriptionText='此票背書人免作拒絕事由通知義務';
+  const dateTokens=[...'本票係擔保民國',clone.getElementById('o-cy').textContent,'年',clone.getElementById('o-cm').textContent,'月',clone.getElementById('o-cd').textContent,'日',...'借款契約之債務'];
+  const sharedTop=Math.max(lineHeight/2,(columnsHeight-Math.max(descriptionText.length,dateTokens.length)*lineHeight)/2+lineHeight/2);
+  columnsContext.font='13px "Noto Serif TC", "PMingLiU", "Microsoft JhengHei", serif';
+  [...descriptionText].forEach((character,index)=>columnsContext.fillText(character,descriptionX,sharedTop+index*lineHeight));
+  let dateY=sharedTop;
+  for(const token of dateTokens){
+    if(!token)continue;
+    if(/^\d+$/.test(token)){
+      columnsContext.strokeStyle='#4f7a5c';columnsContext.lineWidth=.7;columnsContext.beginPath();columnsContext.moveTo(dateX-8,dateY-6);columnsContext.lineTo(dateX-8,dateY+6);columnsContext.stroke();
+      columnsContext.font='600 11px "Noto Serif TC", "PMingLiU", serif';columnsContext.fillText(token,dateX,dateY,16);
+    }else{
+      columnsContext.font='12px "Noto Serif TC", "PMingLiU", "Microsoft JhengHei", serif';
+      for(const character of token){columnsContext.fillText(character,dateX,dateY);dateY+=lineHeight;}
+      continue;
+    }
+    dateY+=lineHeight;
   }
+  sideCols.replaceChildren(columnsCanvas);
+  const party=main.querySelector('.party'),[issuer,signature,address,addressValue]=party.children;
+  party.style.display='flex';party.style.columnGap='8px';
+  signature.style.flex='0 0 200px';address.style.flex='none';addressValue.style.flex='1 1 auto';addressValue.style.minWidth='0';
 }
-function cloneWithComputedStyles(source){
-  if(source.nodeType===Node.TEXT_NODE)return document.createTextNode(source.nodeValue);
-  if(source.nodeType!==Node.ELEMENT_NODE)return source.cloneNode(true);
-  const isCanvas=source instanceof HTMLCanvasElement;
-  const isEmbeddedImage=source instanceof HTMLImageElement&&/^(data:|blob:)/i.test(source.src);
-  let clone;
-  if(isCanvas||isEmbeddedImage){
-    // iOS Safari can omit <img src="data:"> nested in an SVG foreignObject.
-    // Keep raster layers as CSS backgrounds inside the HTML snapshot instead.
-    clone=document.createElement('span');
-  }else{
-    clone=source.cloneNode(false);
-  }
-  if(source instanceof HTMLImageElement&&source.src&&!/^(data:|blob:)/i.test(source.src))clone.removeAttribute('src');
-  copyComputedStyles(source,clone);
-  if(isCanvas||isEmbeddedImage){
-    const imageUrl=isCanvas?source.toDataURL('image/png'):source.currentSrc||source.src;
-    clone.style.backgroundImage=`url("${imageUrl}")`;
-    clone.style.backgroundRepeat='no-repeat';
-    clone.style.backgroundPosition=isCanvas?'center':'left bottom';
-    clone.style.backgroundSize=isCanvas?'100% 100%':'contain';
-    return clone;
-  }
-  for(const child of source.childNodes)clone.appendChild(cloneWithComputedStyles(child));
-  return clone;
-}
-async function elementToJpeg(element,scale=2){
+async function elementToJpeg(element,scale=2,heightOverride=0){
   for(const img of element.querySelectorAll('img'))if(img.src)await waitForImage(img);
-  const bounds=element.getBoundingClientRect(), width=Math.ceil(bounds.width), height=Math.ceil(bounds.height);
-  const clone=cloneWithComputedStyles(element);
-  clone.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
-  const markup=new XMLSerializer().serializeToString(clone);
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="${width}" height="${height}">${markup}</foreignObject></svg>`;
-  // A blob: SVG with foreignObject taints Canvas in some Chromium versions.
-  // A data: SVG keeps this local snapshot origin-clean across those versions.
-  const svgUrl=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  const img=new Image();img.src=svgUrl;await waitForImage(img);
-  const canvas=document.createElement('canvas');canvas.width=width*scale;canvas.height=height*scale;
-  const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
-  context.drawImage(img,0,0,canvas.width,canvas.height);
+  if(document.fonts?.ready)await document.fonts.ready;
+  if(typeof window.html2canvas!=='function')throw new Error('PDF 版面元件尚未載入，請重新整理頁面後再試。');
+  const bounds=element.getBoundingClientRect(),width=Math.ceil(bounds.width),height=heightOverride||Math.ceil(bounds.height);
+  const canvas=await window.html2canvas(element,{
+    scale,backgroundColor:'#fbfdf9',logging:false,width,height,
+    onclone:configurePdfCaptureLayout
+  });
   const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('本票票面轉檔失敗。')),'image/jpeg',.92)).catch(()=>{throw new Error('本票畫面仍無法匯出，請重新整理頁面後再試。');});
   return {bytes:new Uint8Array(await blob.arrayBuffer()),width:canvas.width,height:canvas.height};
 }
@@ -207,27 +212,6 @@ function loanStatementText(){
   const payee=$('payee').value.trim()||'受款人';
   const bank=$('bankName').value==='other'?$('bankOther').value.trim():$('bankName').value;
   return `本票係擔保發票人於民國${year}年${month}月${day}日向${payee}借款新臺幣${amount.toLocaleString('en-US')}元之債務，借款已由受款人以轉帳方式匯入發票人${bank}帳戶（帳號末五碼${$('accountLast5').value.trim()}）。`;
-}
-async function addLoanStatement(note){
-  const url=URL.createObjectURL(new Blob([note.bytes],{type:'image/jpeg'}));
-  const image=new Image();image.src=url;
-  try{await waitForImage(image);}finally{URL.revokeObjectURL(url);}
-  const canvas=document.createElement('canvas');canvas.width=PDF_W*2;canvas.height=PDF_H*2;
-  const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
-  const noteHeight=canvas.width*image.height/image.width;
-  context.drawImage(image,0,0,canvas.width,noteHeight);
-  context.strokeStyle='#6f9c7b';context.lineWidth=2;context.beginPath();context.moveTo(36,noteHeight+28);context.lineTo(canvas.width-36,noteHeight+28);context.stroke();
-  context.fillStyle='#1d2a22';context.font='30px "Noto Sans TC", "Microsoft JhengHei", sans-serif';context.textBaseline='top';
-  const text=loanStatementText(),x=42,maxWidth=canvas.width-84,lineHeight=42;
-  let line='',y=noteHeight+54;
-  for(const character of text){
-    const candidate=line+character;
-    if(line&&context.measureText(candidate).width>maxWidth){context.fillText(line,x,y);line=character;y+=lineHeight;}
-    else line=candidate;
-  }
-  if(line)context.fillText(line,x,y);
-  const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('借款說明轉檔失敗。')),'image/jpeg',.94));
-  return {bytes:new Uint8Array(await blob.arrayBuffer()),width:canvas.width,height:canvas.height};
 }
 async function photoToJpeg(){
   const file=photoInput.files&&photoInput.files[0];
@@ -273,7 +257,8 @@ function exposePdf(blob){
   invalidatePdf();generatedPdfUrl=URL.createObjectURL(blob);
 }
 async function makePdf(){
-  const photo=await photoToJpeg(),note=await addLoanStatement(await elementToJpeg($('note')));
+  $('loanStatement').textContent=loanStatementText();
+  const photo=await photoToJpeg(),note=await elementToJpeg($('pdfCapture'),2,806);
   const blob=buildTwoPagePdf(photo,note),filename=getPdfFilename();exposePdf(blob);return new File([blob],filename,{type:'application/pdf'});
 }
 function downloadCurrentPdf(){

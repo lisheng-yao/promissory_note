@@ -186,6 +186,7 @@
       </form>
 
       <div class="preview">
+        <div class="pdf-capture" id="pdfCapture">
         <div class="note" id="note">
           <div class="stub">
             <h3>本票存根</h3>
@@ -326,9 +327,12 @@
             aria-hidden="true"
           ></div>
         </div>
+        <div class="pdf-statement" id="loanStatement" hidden></div>
+        </div>
       </div>
     </div>
 
-    <script src="app.js"></script>
+    <script src="vendor/html2canvas-pro.min.js"></script>
+    <script src="app.js?v=20261210-side-columns-6"></script>
   </body>
 </html>
