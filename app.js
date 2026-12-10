@@ -77,7 +77,6 @@ function render(){
   $('o-payee').textContent=$('payee').value;
   $('o-place').textContent=$('place').value;
   $('o-addr').textContent=$('addr').value;
-  $('o-co').textContent=$('co').value; $('o-coaddr').textContent=$('coaddr').value;
   $('s-date').textContent=iy?`民國${iy}年${im}月${id}日`:'';
   $('s-amt').textContent=amt?'NT$ '+amt.toLocaleString('en-US'):'';
   $('s-payee').textContent=$('payee').value;
@@ -88,10 +87,15 @@ function render(){
   $('s-no').textContent='';
   checkIssues();
 }
-document.querySelectorAll('#f input:not([type="file"])').forEach(i=>i.addEventListener('input',()=>{
+function updateBankOtherVisibility(){ $('bankOtherField').hidden=$('bankName').value!=='other'; }
+function handleFormValueChange(i){
   invalidatePdf();
   if(SIGNED && i.id!=='agree'){clearSig(); $('issues').dataset.note='內容已變更，原簽名已清除，請重新簽名。';}
-  render();updateExportAvailability();}));
+  if(i.id==='bankName')updateBankOtherVisibility();
+  render();updateExportAvailability();
+}
+document.querySelectorAll('#f input:not([type="file"])').forEach(i=>i.addEventListener('input',()=>handleFormValueChange(i)));
+$('bankName').addEventListener('change',()=>handleFormValueChange($('bankName')));
 
 /* ---- local identity-photo preview (never uploaded or persisted) ---- */
 const photoInput=$('proofPhoto'), photoPreview=$('photoPreview'), photoImage=$('photoImage'), photoStatus=$('photoStatus');
@@ -188,6 +192,34 @@ async function elementToJpeg(element,scale=2){
   const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('本票票面轉檔失敗。')),'image/jpeg',.92)).catch(()=>{throw new Error('本票畫面仍無法匯出，請重新整理頁面後再試。');});
   return {bytes:new Uint8Array(await blob.arrayBuffer()),width:canvas.width,height:canvas.height};
 }
+function loanStatementText(){
+  const [year,month,day]=roc($('loanDate').value);
+  const amount=parseInt(($('amount').value||'0').replace(/\D/g,''),10)||0;
+  const payee=$('payee').value.trim()||'受款人';
+  const bank=$('bankName').value==='other'?$('bankOther').value.trim():$('bankName').value;
+  return `本票係擔保發票人於民國${year}年${month}月${day}日向${payee}借款新臺幣${amount.toLocaleString('en-US')}元之債務，借款已由受款人以轉帳方式匯入發票人${bank}帳戶（帳號末五碼${$('accountLast5').value.trim()}）。`;
+}
+async function addLoanStatement(note){
+  const url=URL.createObjectURL(new Blob([note.bytes],{type:'image/jpeg'}));
+  const image=new Image();image.src=url;
+  try{await waitForImage(image);}finally{URL.revokeObjectURL(url);}
+  const canvas=document.createElement('canvas');canvas.width=PDF_W*2;canvas.height=PDF_H*2;
+  const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
+  const noteHeight=canvas.width*image.height/image.width;
+  context.drawImage(image,0,0,canvas.width,noteHeight);
+  context.strokeStyle='#6f9c7b';context.lineWidth=2;context.beginPath();context.moveTo(36,noteHeight+28);context.lineTo(canvas.width-36,noteHeight+28);context.stroke();
+  context.fillStyle='#1d2a22';context.font='30px "Noto Sans TC", "Microsoft JhengHei", sans-serif';context.textBaseline='top';
+  const text=loanStatementText(),x=42,maxWidth=canvas.width-84,lineHeight=42;
+  let line='',y=noteHeight+54;
+  for(const character of text){
+    const candidate=line+character;
+    if(line&&context.measureText(candidate).width>maxWidth){context.fillText(line,x,y);line=character;y+=lineHeight;}
+    else line=candidate;
+  }
+  if(line)context.fillText(line,x,y);
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('借款說明轉檔失敗。')),'image/jpeg',.94));
+  return {bytes:new Uint8Array(await blob.arrayBuffer()),width:canvas.width,height:canvas.height};
+}
 async function photoToJpeg(){
   const file=photoInput.files&&photoInput.files[0];
   if(!file||!photoImage.naturalWidth)throw new Error('請先選取一張有效的本人持證照片。');
@@ -232,7 +264,7 @@ function exposePdf(blob){
   invalidatePdf();generatedPdfUrl=URL.createObjectURL(blob);
 }
 async function makePdf(){
-  const photo=await photoToJpeg(),note=await elementToJpeg($('note'));
+  const photo=await photoToJpeg(),note=await addLoanStatement(await elementToJpeg($('note')));
   const blob=buildTwoPagePdf(photo,note),filename=getPdfFilename();exposePdf(blob);return new File([blob],filename,{type:'application/pdf'});
 }
 function downloadCurrentPdf(){
@@ -325,13 +357,15 @@ function clearSig(){invalidatePdf();ctx.clearRect(0,0,pad.width,pad.height);dirt
 $('clear').addEventListener('click',()=>{if(LOCKED)return;clearSig();render();});
 
 /* ---- pre-signing checks ---- */
-const REQ={amount:'金額',issue:'發票日',contract:'借款契約日期',name:'發票人姓名',idno:'身分證統一編號',addr:'發票人地址'};
+const REQ={amount:'金額',issue:'發票日',contract:'借款契約日期',loanDate:'借款日期',bankName:'發票人銀行名稱',accountLast5:'發票人銀行帳號末五碼',name:'發票人姓名',idno:'身分證統一編號',addr:'發票人地址'};
 function checkIssues(){
   if(LOCKED)return;
   const out=[];
   const miss=Object.entries(REQ).filter(([k])=>!$(k).value.trim()).map(([,n])=>n);
   if(miss.length)out.push('尚未填寫：'+miss.join('、'));
+  if($('bankName').value==='other'&&!$('bankOther').value.trim())out.push('尚未填寫：其他銀行名稱');
   const id=$('idno').value.trim().toUpperCase(); if(id&&!/^[A-Z][12]\d{8}$/.test(id))out.push('身分證統一編號格式不正確。');
+  const accountLast5=$('accountLast5').value.trim();if(accountLast5&&!/^\d{5}$/.test(accountLast5))out.push('發票人銀行帳號末五碼須為 5 位數字。');
   if(!photoInput.files||!photoInput.files[0]||!photoImage.naturalWidth)out.push('尚未上傳有效的本人持證照片。');
   if($('issue').value&&$('due').value){const di=new Date($('issue').value), dd=new Date($('due').value);if(dd<di)out.push('到期日早於發票日。');}
   if(!SIGNED)out.push('發票人尚未簽名。');
@@ -347,7 +381,7 @@ $('lock').addEventListener('click',()=>{
   invalidatePdf();
   const now=new Date(); const ts=now.toLocaleString('zh-TW',{hour12:false,timeZone:'Asia/Taipei'});
   LOCKED=true;
-  document.querySelectorAll('#f input, #clear, #clearPhoto, #openSignature').forEach(i=>i.disabled=true);
+  document.querySelectorAll('#f input, #f select, #clear, #clearPhoto, #openSignature').forEach(i=>i.disabled=true);
   pad.style.pointerEvents='none'; pad.style.opacity='.5';
   $('note').insertAdjacentHTML('beforeend','<div class="lockstamp" id="stamp">已簽署・內容鎖定<br>'+ts+'</div>');
   $('issues').innerHTML=''; $('lock').hidden=true; $('void').hidden=false;
@@ -356,7 +390,7 @@ $('lock').addEventListener('click',()=>{
 });
 $('void').addEventListener('click',()=>{
   LOCKED=false; $('stamp')?.remove();
-  document.querySelectorAll('#f input, #clear, #clearPhoto, #openSignature').forEach(i=>i.disabled=false);
+  document.querySelectorAll('#f input, #f select, #clear, #clearPhoto, #openSignature').forEach(i=>i.disabled=false);
   pad.style.pointerEvents=''; pad.style.opacity='';
   clearSig(); clearPhoto(); $('agree').checked=false; $('lock').hidden=false; $('void').hidden=true; $('done').hidden=true; render();updateExportAvailability();
 });
@@ -366,5 +400,6 @@ function sample(){const pts=[[40,90],[70,40],[92,95],[118,45],[142,92],[165,58],
   ctx.beginPath();ctx.moveTo(...pts[0]);for(let i=1;i<pts.length;i++){const [x,y]=pts[i],[px,py]=pts[i-1];ctx.quadraticCurveTo(px+10,py-20,x,y)}ctx.stroke();
   dirty=true;commit();}
 function localToday(){const now=new Date();return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;}
-const today=localToday();$('issue').value=today;$('contract').value=today;
+updateBankOtherVisibility();
+const today=localToday();$('issue').value=today;$('contract').value=today;$('loanDate').value=today;
 size(); render();updateExportAvailability();

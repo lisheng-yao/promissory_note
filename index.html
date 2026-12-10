@@ -48,6 +48,42 @@
           <label>付款地<input id="place" value="" placeholder="請輸入付款地" /></label>
         </fieldset>
         <fieldset>
+          <legend>借款匯款資訊（列印於 PDF 附註）</legend>
+          <div class="row">
+            <label>借款日期<input id="loanDate" type="date" value="" /></label>
+            <label>發票人銀行名稱
+              <select id="bankName">
+                <option value="" selected disabled>請選擇銀行</option>
+                <option>臺灣銀行</option>
+                <option>土地銀行</option>
+                <option>合作金庫銀行</option>
+                <option>第一銀行</option>
+                <option>華南銀行</option>
+                <option>彰化銀行</option>
+                <option>兆豐銀行</option>
+                <option>臺灣中小企業銀行</option>
+                <option>國泰世華銀行</option>
+                <option>台北富邦銀行</option>
+                <option>玉山銀行</option>
+                <option>台新銀行</option>
+                <option>中國信託銀行</option>
+                <option>永豐銀行</option>
+                <option>元大銀行</option>
+                <option>上海商業儲蓄銀行</option>
+                <option>遠東國際商業銀行</option>
+                <option>聯邦銀行</option>
+                <option>凱基銀行</option>
+                <option>王道銀行</option>
+                <option>高雄銀行</option>
+                <option>中華郵政（郵局）</option>
+                <option value="other">其他（自行輸入）</option>
+              </select>
+            </label>
+          </div>
+          <label class="bank-other-field" id="bankOtherField" hidden>其他銀行名稱<input id="bankOther" value="" placeholder="請輸入銀行或金融機構名稱" /></label>
+          <label>發票人銀行帳號末五碼<input id="accountLast5" inputmode="numeric" maxlength="5" value="" placeholder="請輸入 5 位數字" /></label>
+        </fieldset>
+        <fieldset>
           <legend>發票人</legend>
           <label
             >姓名<input id="name" value="" placeholder="請輸入發票人姓名"
@@ -83,10 +119,6 @@
             <span class="hint" id="photoStatus" aria-live="polite"
               >尚未選取照片。</span
             >
-          </div>
-          <div class="row">
-            <label>共同發票人（選填）<input id="co" value="" /></label>
-            <label>共同發票人地址<input id="coaddr" value="" /></label>
           </div>
         </fieldset>
         <fieldset>
@@ -260,8 +292,6 @@
                       ><img id="o-sig" alt="發票人簽名" hidden
                     /></span>
                     <span>地址：</span><span class="v" id="o-addr"></span>
-                    <span>發票人</span><span class="v" id="o-co"></span>
-                    <span>地址：</span><span class="v" id="o-coaddr"></span>
                   </div>
                 </div>
               </div>

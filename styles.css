@@ -18,8 +18,9 @@ form{background:var(--panel);border:1px solid var(--line);border-radius:10px;pad
 fieldset{border:0;padding:0;margin:0;display:grid;gap:10px}
 legend{font-size:11px;letter-spacing:.12em;color:var(--accent);font-weight:700;margin-bottom:6px}
 label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
-input{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--fg);min-width:0}
-input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.bank-other-field[hidden]{display:none}
+input,select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg);min-width:0}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .check{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--fg);line-height:1.5}
 button{font:inherit;font-size:13px;padding:7px 12px;border-radius:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;justify-self:start}
@@ -92,7 +93,7 @@ body.signature-mode{position:fixed;top:var(--signature-scroll-top);left:0;right:
 .amtrow .ps{font-size:15px;white-space:nowrap;margin-bottom:2px}
 .cz{padding-left:8.5em;font-size:16px;letter-spacing:.4em;line-height:1.7}
 .payblk{box-sizing:border-box;background:rgba(251,253,249,.6);border:1px solid #6f9c7b;padding:2px 4px}
-.party{display:grid;grid-template-columns:auto 200px auto minmax(0,1fr);column-gap:8px;align-items:end;padding-left:2.4em;font-size:13.5px;letter-spacing:.3em}
+.party{display:grid;grid-template-columns:auto 200px auto minmax(0,1fr);column-gap:8px;align-items:end;padding-left:2.4em;min-height:51px;font-size:13.5px;letter-spacing:.3em}
 .party .sig{position:relative;height:30px}
 .party .sig img{position:absolute;left:0;bottom:-6px;height:54px;max-width:100%;object-fit:contain}
 .party .v{font-weight:600;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.4em}
