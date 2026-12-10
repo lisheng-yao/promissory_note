@@ -161,17 +161,26 @@ function copyComputedStyles(source,target){
 function cloneWithComputedStyles(source){
   if(source.nodeType===Node.TEXT_NODE)return document.createTextNode(source.nodeValue);
   if(source.nodeType!==Node.ELEMENT_NODE)return source.cloneNode(true);
+  const isCanvas=source instanceof HTMLCanvasElement;
+  const isEmbeddedImage=source instanceof HTMLImageElement&&/^(data:|blob:)/i.test(source.src);
   let clone;
-  if(source instanceof HTMLCanvasElement){
-    clone=document.createElement('img');
-    clone.src=source.toDataURL('image/png');
-    clone.width=source.width;clone.height=source.height;
-    if(source.className)clone.className=source.className;
+  if(isCanvas||isEmbeddedImage){
+    // iOS Safari can omit <img src="data:"> nested in an SVG foreignObject.
+    // Keep raster layers as CSS backgrounds inside the HTML snapshot instead.
+    clone=document.createElement('span');
   }else{
     clone=source.cloneNode(false);
   }
   if(source instanceof HTMLImageElement&&source.src&&!/^(data:|blob:)/i.test(source.src))clone.removeAttribute('src');
   copyComputedStyles(source,clone);
+  if(isCanvas||isEmbeddedImage){
+    const imageUrl=isCanvas?source.toDataURL('image/png'):source.currentSrc||source.src;
+    clone.style.backgroundImage=`url("${imageUrl}")`;
+    clone.style.backgroundRepeat='no-repeat';
+    clone.style.backgroundPosition=isCanvas?'center':'left bottom';
+    clone.style.backgroundSize=isCanvas?'100% 100%':'contain';
+    return clone;
+  }
   for(const child of source.childNodes)clone.appendChild(cloneWithComputedStyles(child));
   return clone;
 }
